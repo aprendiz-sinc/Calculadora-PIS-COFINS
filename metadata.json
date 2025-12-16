@@ -1,0 +1,5 @@
+{
+  "name": "CalcTributária - PIS/COFINS",
+  "description": "Calculadora especializada de PIS/COFINS para Insumos, Sebo e Óleo com gestão automática de ICMS regional e regras específicas de cálculo.",
+  "requestFramePermissions": []
+}
