@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { RotateCcw } from 'lucide-react';
 import { 
   CalculationType, 
   OriginType, 
@@ -27,6 +28,14 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
   const [icmsRegion, setIcmsRegion] = useState<RegionType>(RegionType.SUL_SUDESTE);
   const [manualIcmsValue, setManualIcmsValue] = useState<number | ''>('');
 
+  // --- Effects ---
+  // Force Auto mode when switching to OLEO
+  useEffect(() => {
+    if (type === CalculationType.OLEO) {
+      setIcmsMode(IcmsMode.AUTO);
+    }
+  }, [type]);
+
   // --- Logic ---
   const result: CalculationResult | null = useMemo(() => {
     const notaValue = Number(notaFiscal) || 0;
@@ -37,11 +46,15 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
     let calculatedIcmsValue = 0;
 
     if (icmsMode === IcmsMode.MANUAL) {
+      // In Manual Mode: User inputs the VALUE in Reais
       calculatedIcmsValue = Number(manualIcmsValue) || 0;
+      
+      // We calculate the effective rate just for display purposes
       if (notaValue > 0) {
         calculatedIcmsRate = calculatedIcmsValue / notaValue;
       }
     } else {
+      // In Auto Mode: User selects inputs to determine the RATE, then we calc Value
       if (icmsOrigin === OriginType.IMPORTACAO) {
         calculatedIcmsRate = IMPORT_ICMS_RATE;
       } else {
@@ -52,6 +65,9 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
 
     // 2. Calculation Flows
     if (type === CalculationType.OLEO) {
+      // For Oil: The result is the Credit itself.
+      // If Auto: Nota * Rate = Value.
+      // If Manual: Value is input directly.
       return {
         baseCalculation: 0,
         icmsValue: calculatedIcmsValue,
@@ -62,6 +78,7 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
         totalCredit: calculatedIcmsValue
       };
     } else {
+      // For Insumos/Sebo: Base = Nota - ICMS Value - IPI
       const baseCalc = Math.max(0, notaValue - calculatedIcmsValue - ipiValue);
       const pisRate = PIS_RATES[type];
       const cofinsRate = COFINS_RATES[type];
@@ -83,11 +100,33 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
     setter(isNaN(numberVal) ? '' : numberVal);
   };
 
+  const handleClear = () => {
+    setNotaFiscal('');
+    setIpi('');
+    setIcmsMode(IcmsMode.AUTO);
+    setIcmsOrigin(OriginType.NACIONAL);
+    setIcmsRegion(RegionType.SUL_SUDESTE);
+    setManualIcmsValue('');
+  };
+
   return (
     <div className="flex flex-col md:flex-row">
       {/* --- Left Column: Inputs --- */}
-      <div className="flex-1 p-8 md:p-10 space-y-8 bg-white">
+      <div className="flex-1 p-8 md:p-10 space-y-8 bg-white relative">
         
+        {/* Header with Clear Button */}
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-lg font-semibold text-gray-700">Dados da Nota</h2>
+          <button 
+            onClick={handleClear}
+            className="flex items-center gap-2 text-xs font-medium text-gray-400 hover:text-red-500 transition-colors px-3 py-1.5 rounded-full hover:bg-red-50"
+            title="Limpar todos os campos"
+          >
+            <RotateCcw size={14} />
+            Limpar Campos
+          </button>
+        </div>
+
         {/* Inputs Group */}
         <div className="space-y-6">
           <div>
@@ -130,23 +169,27 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
         </div>
 
         {/* Config Toggle */}
-        <div className="pt-2">
-           <div className="flex items-center justify-between mb-4">
+        <div className="pt-2 border-t border-gray-100 mt-8">
+           <div className="flex items-center justify-between mb-4 mt-4">
               <span className="text-sm font-semibold text-gray-700">Configuração ICMS</span>
-              <div className="flex bg-emerald-50 rounded-lg p-1">
-                 <button 
-                    onClick={() => setIcmsMode(IcmsMode.AUTO)}
-                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${icmsMode === IcmsMode.AUTO ? 'bg-white text-emerald-700 shadow-sm' : 'text-emerald-900/40 hover:text-emerald-700'}`}
-                 >
-                    Auto
-                 </button>
-                 <button 
-                    onClick={() => setIcmsMode(IcmsMode.MANUAL)}
-                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${icmsMode === IcmsMode.MANUAL ? 'bg-white text-emerald-700 shadow-sm' : 'text-emerald-900/40 hover:text-emerald-700'}`}
-                 >
-                    Manual
-                 </button>
-              </div>
+              
+              {/* Only show toggle if NOT Oleo */}
+              {type !== CalculationType.OLEO && (
+                <div className="flex bg-emerald-50 rounded-lg p-1">
+                   <button 
+                      onClick={() => setIcmsMode(IcmsMode.AUTO)}
+                      className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${icmsMode === IcmsMode.AUTO ? 'bg-white text-emerald-700 shadow-sm' : 'text-emerald-900/40 hover:text-emerald-700'}`}
+                   >
+                      Auto
+                   </button>
+                   <button 
+                      onClick={() => setIcmsMode(IcmsMode.MANUAL)}
+                      className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${icmsMode === IcmsMode.MANUAL ? 'bg-white text-emerald-700 shadow-sm' : 'text-emerald-900/40 hover:text-emerald-700'}`}
+                   >
+                      Manual
+                   </button>
+                </div>
+              )}
            </div>
 
            {icmsMode === IcmsMode.MANUAL ? (
@@ -159,8 +202,9 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
                  value={manualIcmsValue}
                  onChange={(e) => handleMoneyInput(setManualIcmsValue, e.target.value)}
                  className="w-full pl-8 pr-4 py-2 bg-transparent border-b-2 border-emerald-100 focus:border-emerald-500 outline-none text-lg text-gray-700 placeholder-gray-300"
-                 placeholder="Valor do ICMS"
+                 placeholder="Valor do ICMS (Reais)"
                />
+               <p className="text-[10px] text-emerald-600/60 mt-1 ml-1">Informe o valor total do ICMS em Reais</p>
              </div>
            ) : (
              <div className="space-y-4 animate-in fade-in duration-300">
@@ -222,7 +266,10 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
                   <span className="font-medium text-gray-700">{formatCurrency(Number(notaFiscal) || 0)}</span>
                 </div>
                 <div className="flex justify-between text-red-400">
-                  <span>(-) ICMS {icmsMode === IcmsMode.AUTO && <span className="text-xs opacity-75">({formatPercentage(result?.icmsRate || 0)})</span>}</span>
+                  <span>
+                     (-) ICMS
+                     {icmsMode === IcmsMode.AUTO && <span className="text-xs opacity-75 ml-1">({formatPercentage(result?.icmsRate || 0)})</span>}
+                  </span>
                   <span>{formatCurrency(result?.icmsValue || 0)}</span>
                 </div>
                 <div className="flex justify-between text-red-400">
@@ -274,6 +321,9 @@ export const TaxCalculator: React.FC<TaxCalculatorProps> = ({ type }) => {
                 </p>
                 <div className="bg-white rounded-2xl p-6 shadow-sm border border-emerald-100 text-center">
                   <span className="block text-emerald-500 text-xs font-bold uppercase mb-1">Total Crédito</span>
+                  <span className="block text-sm text-gray-400 mb-2">
+                     ICMS: {formatPercentage(result?.icmsRate || 0)}
+                  </span>
                   <span className="block text-4xl font-bold text-emerald-600 tracking-tight">
                     {formatCurrency(result?.totalCredit || 0)}
                   </span>
